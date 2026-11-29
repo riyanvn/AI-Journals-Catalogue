@@ -1,0 +1,26 @@
+# The free Supabase plan pauses a database after about a week without use, which stops the
+# all-sources site from loading. This job reads one row every day so that never happens.
+# If the database is already paused, the job fails, and GitHub emails the repository owner.
+name: Keep database awake
+
+on:
+  schedule:
+    - cron: "41 2 * * *"   # every day at 08:11 India time
+  workflow_dispatch:        # "Run workflow" button on the Actions tab
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Read one row from the database
+        env:
+          URL: https://pezkfoavuwruguqwkbrh.supabase.co/rest/v1/public_sources?select=id&limit=1
+          KEY: sb_publishable_Yn0tmBgA41vZZy2FKfAY7g_6_dmkWhG   # public read-only key, also in the site's code
+        run: |
+          code=$(curl -s -o reply.json -w '%{http_code}' --retry 3 --retry-delay 30 \
+            -H "apikey: $KEY" -H "Authorization: Bearer $KEY" "$URL")
+          echo "Database answered HTTP $code: $(cat reply.json)"
+          test "$code" = "200"
